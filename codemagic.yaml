@@ -1,0 +1,23 @@
+# Alternative to the GitHub release workflow; started manually.
+workflows:
+  ios-packages:
+    name: MitmCat IPA / TIPA
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Install tools
+        script: |
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          command -v go >/dev/null || brew install go
+          command -v xcodegen >/dev/null || brew install xcodegen
+      - name: Go proxy tests
+        script: cd MitmCatGo && go test -v ./...
+      - name: HAR export tests
+        script: bash Scripts/test_har.sh
+      - name: Build packages
+        script: bash Scripts/build_ipa.sh
+    artifacts:
+      - dist/*
+      - .build/build-release.log
