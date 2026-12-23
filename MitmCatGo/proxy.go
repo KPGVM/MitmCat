@@ -17,6 +17,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -756,6 +757,17 @@ func copyWithFlush(w http.ResponseWriter, preview io.Writer, src io.Reader) (int
 	}
 }
 
+// captureURL formats a URL for display, dropping the scheme's default port.
+func captureURL(u url.URL) string {
+	switch u.Scheme {
+	case "https":
+		u.Host = strings.TrimSuffix(u.Host, ":443")
+	case "http":
+		u.Host = strings.TrimSuffix(u.Host, ":80")
+	}
+	return u.String()
+}
+
 func (p *proxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	host := normalizeHost(hostOnly(r.Host))
@@ -840,7 +852,7 @@ func (p *proxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 			Method:      r.Method,
 			Scheme:      scheme,
 			Host:        host,
-			URL:         outURL.String(),
+			URL:         captureURL(outURL),
 			Path:        r.URL.RequestURI(),
 			Status:      502,
 			DurationMS:  time.Since(start).Milliseconds(),
@@ -882,7 +894,7 @@ func (p *proxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		Method:      r.Method,
 		Scheme:      scheme,
 		Host:        host,
-		URL:         outURL.String(),
+		URL:         captureURL(outURL),
 		Path:        r.URL.RequestURI(),
 		Status:      resp.StatusCode,
 		DurationMS:  time.Since(start).Milliseconds(),

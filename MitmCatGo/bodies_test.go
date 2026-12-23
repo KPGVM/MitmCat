@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -172,5 +173,23 @@ func TestEvictsOldestAndCleansPartials(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "mid")); !os.IsNotExist(err) {
 		t.Fatal("oldest body was kept")
+	}
+}
+
+func TestCaptureURLDropsOnlyDefaultPort(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://a.com:443/x?y=:443": "https://a.com/x?y=:443",
+		"http://a.com:80/":           "http://a.com/",
+		"https://a.com:8443/":        "https://a.com:8443/",
+		"https://a.com:80/":          "https://a.com:80/",
+		"https://[::1]:443/":         "https://[::1]/",
+	} {
+		u, err := url.Parse(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := captureURL(*u); got != want {
+			t.Errorf("%s: got %s, want %s", in, got, want)
+		}
 	}
 }
