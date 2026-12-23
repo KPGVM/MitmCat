@@ -53,6 +53,9 @@ jobs:
         working-directory: MitmCatGo
         run: go test -v ./...
 
+      - name: Run HAR export tests
+        run: bash Scripts/test_har.sh
+
       - name: Install XcodeGen
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"

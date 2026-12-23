@@ -17,6 +17,7 @@ final class CaptureDetailViewController: UIViewController {
     private var favoriteActionRowButton: UIButton?
     private var favoriteBarItem: UIBarButtonItem?
     private var moreBarItem: UIBarButtonItem?
+    private var shareBarItem: UIBarButtonItem?
     private lazy var toast = ToastPresenter(hostView: view)
     private var cancellables: Set<AnyCancellable> = []
 
@@ -63,10 +64,18 @@ final class CaptureDetailViewController: UIViewController {
         )
         let shareItem = UIBarButtonItem(
             image: UIImage(systemName: "square.and.arrow.up"),
-            style: .plain,
-            target: self,
-            action: #selector(shareCapture)
+            menu: UIMenu(children: [
+                UIAction(title: "Share as Text") { [weak self] _ in
+                    self?.shareCapture()
+                },
+                UIAction(title: "Export as HAR") { [weak self] _ in
+                    guard let self else { return }
+                    self.exportHAR([self.capture], toast: self.toast, barItem: self.shareBarItem)
+                },
+            ])
         )
+        shareItem.accessibilityLabel = "Share"
+        shareBarItem = shareItem
         let moreItem = UIBarButtonItem(
             image: UIImage(systemName: "ellipsis.circle"),
             menu: makeMoreMenu()
@@ -105,13 +114,13 @@ final class CaptureDetailViewController: UIViewController {
         if !capture.respPreview.isEmpty {
             copyActions.append(UIAction(title: "Copy Response Body") { [weak self] _ in
                 guard let self else { return }
-                self.toast.copy(self.capture.respPreview, label: "Copied Response Body")
+                self.copyBody(of: self.capture, side: .response, label: "Copied Response Body", toast: self.toast)
             })
         }
         if !capture.reqPreview.isEmpty {
             copyActions.append(UIAction(title: "Copy Request Body") { [weak self] _ in
                 guard let self else { return }
-                self.toast.copy(self.capture.reqPreview, label: "Copied Request Body")
+                self.copyBody(of: self.capture, side: .request, label: "Copied Request Body", toast: self.toast)
             })
         }
 
@@ -133,9 +142,9 @@ final class CaptureDetailViewController: UIViewController {
         toast.show(added ? "Added to Favorites" : "Removed from Favorites")
     }
 
-    @objc private func shareCapture(_ sender: UIBarButtonItem) {
+    private func shareCapture() {
         let activity = UIActivityViewController(activityItems: [capture.detailText], applicationActivities: nil)
-        activity.popoverPresentationController?.barButtonItem = sender
+        activity.popoverPresentationController?.barButtonItem = shareBarItem
         present(activity, animated: true)
     }
 
@@ -417,29 +426,44 @@ final class CaptureDetailViewController: UIViewController {
 
     // MARK: - Request & Response Sections
 
+    /// Returns a container that is filled once the body is read and decoded.
+    private func makeBodyCard(side: BodySide, byteCount: Int64) -> UIView {
+        let container = UIStackView()
+        container.axis = .vertical
+        let spinner = UIActivityIndicatorView(style: .medium)
+        spinner.startAnimating()
+        container.addArrangedSubview(spinner)
+
+        let capture = self.capture
+        Task { @MainActor [weak self] in
+            let content = await Task.detached(priority: .userInitiated) {
+                BodyContent(body: BodyLoader.load(capture, side: side))
+            }.value
+            guard let self else { return }
+            spinner.removeFromSuperview()
+            container.addArrangedSubview(BodyPreviewCardView(
+                title: "BODY",
+                content: content,
+                byteCount: byteCount,
+                onCopy: { [weak self] text, label in self?.toast.copy(text, label: label) }
+            ))
+        }
+        return container
+    }
+
     private func buildRequestSection() {
         let headersCard = HeadersCardView(
             title: "HEADERS",
             headers: capture.sortedReqHeaders,
             onCopy: { [weak self] text, label in self?.toast.copy(text, label: label) }
         )
-        let bodyCard = BodyPreviewCardView(
-            title: "BODY",
-            rawBody: capture.reqPreview,
-            byteCount: capture.reqSize,
-            onCopy: { [weak self] text, label in self?.toast.copy(text, label: label) }
-        )
+        let bodyCard = makeBodyCard(side: .request, byteCount: capture.reqSize)
         requestContainer.addArrangedSubview(headersCard)
         requestContainer.addArrangedSubview(bodyCard)
     }
 
     private func buildResponseSection() {
-        let bodyCard = BodyPreviewCardView(
-            title: "BODY",
-            rawBody: capture.respPreview,
-            byteCount: capture.respSize,
-            onCopy: { [weak self] text, label in self?.toast.copy(text, label: label) }
-        )
+        let bodyCard = makeBodyCard(side: .response, byteCount: capture.respSize)
         let headersCard = HeadersCardView(
             title: "HEADERS",
             headers: capture.sortedRespHeaders,
@@ -692,9 +716,49 @@ private final class HeadersCardView: UIView {
 
 // MARK: - Body Preview Card
 
+/// Text prepared off the main thread: clipped for display, complete for copying.
+private struct BodyContent {
+    private static let maxDisplayBytes = 512 * 1024
+    private static let maxPrettyBytes = 10 * 1024 * 1024
+
+    let raw: String
+    let pretty: String?
+    let fullRaw: String
+    let fullPretty: String?
+    let note: String?
+
+    init(body: CaptureBody) {
+        if let text = body.text {
+            fullRaw = text
+            raw = Self.clip(text)
+            fullPretty = body.data.count <= Self.maxPrettyBytes ? Capture.prettyJSON(from: text) : nil
+        } else {
+            fullRaw = body.data.base64EncodedString()
+            raw = "[binary \(body.data.count) bytes] base64:" + body.data.prefix(4096).base64EncodedString()
+            fullPretty = nil
+        }
+        pretty = fullPretty.map(Self.clip)
+        let isClipped = body.text != nil && fullRaw.utf8.count > Self.maxDisplayBytes
+        note = [body.note, isClipped ? "Showing the first 512 KB. Copy gives the whole body" : nil]
+            .compactMap { $0 }
+            .joined(separator: ". ")
+    }
+
+    private static func clip(_ text: String) -> String {
+        guard text.utf8.count > maxDisplayBytes else { return text }
+        return String(decoding: text.utf8.prefix(maxDisplayBytes), as: UTF8.self)
+    }
+}
+
 private final class BodyPreviewCardView: UIView {
-    private let rawBody: String
-    private let prettyJSONText: String?
+    // A taller text view exceeds what UIKit can lay out and draw smoothly.
+    private static let scrollingThreshold = 32 * 1024
+    private static let highlightLimit = 64 * 1024
+
+    private let content: BodyContent
+    private var rawBody: String { content.raw }
+    private var prettyJSONText: String? { content.pretty }
+    private let scrollsInside: Bool
     private let onCopy: (String, String) -> Void
 
     private var prettyMode = true
@@ -713,9 +777,16 @@ private final class BodyPreviewCardView: UIView {
         return rawBody
     }
 
-    init(title: String, rawBody: String, byteCount: Int64, onCopy: @escaping (String, String) -> Void) {
-        self.rawBody = rawBody
-        self.prettyJSONText = Capture.prettyJSON(from: rawBody)
+    private var fullText: String {
+        if prettyMode, let pretty = content.fullPretty {
+            return pretty
+        }
+        return content.fullRaw
+    }
+
+    init(title: String, content: BodyContent, byteCount: Int64, onCopy: @escaping (String, String) -> Void) {
+        self.content = content
+        self.scrollsInside = max(content.raw.utf8.count, content.pretty?.utf8.count ?? 0) > Self.scrollingThreshold
         self.onCopy = onCopy
         super.init(frame: .zero)
 
@@ -760,23 +831,25 @@ private final class BodyPreviewCardView: UIView {
                 headerBar.addArrangedSubview(btn)
             }
 
-            let wrapBtn = UIButton(type: .system)
-            wrapBtn.titleLabel?.font = .systemFont(ofSize: 12.5, weight: .medium)
-            wrapBtn.addAction(UIAction { [weak self] _ in
-                guard let self else { return }
-                self.wrapLines.toggle()
-                Haptics.selection()
-                self.refreshCodeDisplay()
-            }, for: .touchUpInside)
-            wrapButton = wrapBtn
-            headerBar.addArrangedSubview(wrapBtn)
+            if !scrollsInside {
+                let wrapBtn = UIButton(type: .system)
+                wrapBtn.titleLabel?.font = .systemFont(ofSize: 12.5, weight: .medium)
+                wrapBtn.addAction(UIAction { [weak self] _ in
+                    guard let self else { return }
+                    self.wrapLines.toggle()
+                    Haptics.selection()
+                    self.refreshCodeDisplay()
+                }, for: .touchUpInside)
+                wrapButton = wrapBtn
+                headerBar.addArrangedSubview(wrapBtn)
+            }
 
             let copyBtn = UIButton(type: .system)
             copyBtn.setTitle("Copy", for: .normal)
             copyBtn.titleLabel?.font = .systemFont(ofSize: 12.5, weight: .medium)
             copyBtn.addAction(UIAction { [weak self] _ in
                 guard let self else { return }
-                self.onCopy(self.displayedText, "Copied Body")
+                self.onCopy(self.fullText, "Copied Body")
             }, for: .touchUpInside)
             headerBar.addArrangedSubview(copyBtn)
         }
@@ -817,7 +890,20 @@ private final class BodyPreviewCardView: UIView {
                 contentStack.addArrangedSubview(binLabel)
             }
 
+            if let note = content.note, !note.isEmpty {
+                let noteLabel = UILabel()
+                noteLabel.text = note
+                noteLabel.font = .preferredFont(forTextStyle: .caption1)
+                noteLabel.textColor = .systemOrange
+                noteLabel.numberOfLines = 0
+                contentStack.addArrangedSubview(noteLabel)
+            }
+
             configureCodeTextView(wrappedTextView)
+            if scrollsInside {
+                wrappedTextView.isScrollEnabled = true
+                wrappedTextView.heightAnchor.constraint(equalToConstant: 480).isActive = true
+            }
             wrappedTextView.backgroundColor = .tertiarySystemGroupedBackground
             wrappedTextView.layer.cornerRadius = 8
             wrappedTextView.layer.cornerCurve = .continuous
@@ -879,7 +965,7 @@ private final class BodyPreviewCardView: UIView {
         wrapButton?.setTitle(wrapLines ? "Wrap" : "No Wrap", for: .normal)
 
         let attributed: NSAttributedString
-        if prettyMode, let pretty = prettyJSONText {
+        if prettyMode, let pretty = prettyJSONText, pretty.utf8.count <= Self.highlightLimit {
             attributed = JSONSyntaxHighlighter.highlight(pretty, fontSize: 12)
         } else {
             attributed = NSAttributedString(
@@ -892,7 +978,9 @@ private final class BodyPreviewCardView: UIView {
         }
 
         wrappedTextView.attributedText = attributed
-        unwrappedTextView.attributedText = attributed
+        if !scrollsInside {
+            unwrappedTextView.attributedText = attributed
+        }
         wrappedTextView.isHidden = !wrapLines
         horizontalScroll.isHidden = wrapLines
     }

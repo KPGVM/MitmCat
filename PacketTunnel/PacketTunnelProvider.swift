@@ -6,6 +6,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private static let ifaceIP = "10.7.1.1"
     private static let peerIP = "10.7.0.1"
     private static let subnetMask = "255.255.255.255"
+    // Must match BodyStorage in the app target.
+    private static let appGroupID = "group.sb.moe.mitmcat"
+    private static let bodyDirectoryName = "bodies"
 
     private let logger = Logger(subsystem: "sb.moe.mitmcat.tunnel", category: "PacketTunnel")
     private var proxyRunning = false
@@ -37,6 +40,17 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         // Empty string matches all domains globally even when the default IPv4 route is excluded.
         proxy.matchDomains = [""]
         settings.proxySettings = proxy
+
+        // Without the App Group entitlement (sideload builds) only previews are kept.
+        if let container = FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: Self.appGroupID
+        ) {
+            let bodyPath = container.appendingPathComponent(Self.bodyDirectoryName, isDirectory: true).path
+            let stored = bodyPath.withCString { mitmcat_set_body_dir($0) }
+            logger.log("Body storage result: \(stored, privacy: .public)")
+        } else {
+            logger.log("App Group unavailable, storing body previews only")
+        }
 
         let logPath = (NSTemporaryDirectory() as NSString)
             .appendingPathComponent("mitmcat-go.log")

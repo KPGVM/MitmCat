@@ -109,8 +109,19 @@ final class HistoryViewController: UIViewController {
             }
         }
 
+        var topActions = [logsAction]
+        if selectedSegment == .favorites {
+            topActions.append(UIAction(
+                title: "Export Favorites as HAR",
+                attributes: store.favorites.isEmpty ? [.disabled] : []
+            ) { [weak self] _ in
+                guard let self else { return }
+                self.exportHAR(self.store.favorites.map(\.capture), toast: self.toast, barItem: self.moreBarItem)
+            })
+        }
+
         return UIMenu(children: [
-            UIMenu(options: .displayInline, children: [logsAction]),
+            UIMenu(options: .displayInline, children: topActions),
             clearAction,
         ])
     }
@@ -269,10 +280,14 @@ extension HistoryViewController: UITableViewDataSource, UITableViewDelegate {
             let copyCURL = UIAction(title: "Copy as cURL") { _ in
                 self.toast.copy(item.capture.cURLCommand, label: "Copied cURL")
             }
+            let exportAction = UIAction(title: "Export as HAR") { _ in
+                self.exportHAR([item.capture], toast: self.toast)
+            }
             return UIMenu(children: [
                 UIMenu(options: .displayInline, children: [remove]),
                 copyURL,
                 copyCURL,
+                exportAction,
             ])
         }
     }
@@ -328,7 +343,14 @@ final class SessionDetailViewController: UIViewController {
         )
         deleteItem.tintColor = .systemRed
         deleteItem.accessibilityLabel = "Delete session"
-        navigationItem.rightBarButtonItem = deleteItem
+        let exportItem = UIBarButtonItem(
+            image: UIImage(systemName: "square.and.arrow.up"),
+            style: .plain,
+            target: self,
+            action: #selector(exportVisible)
+        )
+        exportItem.accessibilityLabel = "Export as HAR"
+        navigationItem.rightBarButtonItems = [deleteItem, exportItem]
 
         searchController.searchResultsUpdater = self
         searchController.obscuresBackgroundDuringPresentation = false
@@ -359,6 +381,14 @@ final class SessionDetailViewController: UIViewController {
                 self?.tableView.reloadData()
             }
             .store(in: &cancellables)
+    }
+
+    @objc private func exportVisible(_ sender: UIBarButtonItem) {
+        guard !filteredCaptures.isEmpty else {
+            toast.show("No requests to export")
+            return
+        }
+        exportHAR(filteredCaptures, toast: toast, barItem: sender)
     }
 
     @objc private func confirmDeleteSession(_ sender: UIBarButtonItem) {
@@ -520,10 +550,14 @@ extension SessionDetailViewController: UITableViewDataSource, UITableViewDelegat
             let copyCURL = UIAction(title: "Copy as cURL") { _ in
                 self.toast.copy(capture.cURLCommand, label: "Copied cURL")
             }
+            let exportAction = UIAction(title: "Export as HAR") { _ in
+                self.exportHAR([capture], toast: self.toast)
+            }
             return UIMenu(children: [
                 UIMenu(options: .displayInline, children: [favAction]),
                 copyURL,
                 copyCURL,
+                exportAction,
             ])
         }
     }

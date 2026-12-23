@@ -43,6 +43,19 @@ func mitmcat_start(port C.int, logPath *C.char) C.int {
 	return 0
 }
 
+//export mitmcat_set_body_dir
+func mitmcat_set_body_dir(path *C.char) C.int {
+	dir := ""
+	if path != nil {
+		dir = C.GoString(path)
+	}
+	if err := bodies.setDir(dir); err != nil {
+		logf("body storage unavailable: %v", err)
+		return -1
+	}
+	return 0
+}
+
 //export mitmcat_stop
 func mitmcat_stop() {
 	cAPIMu.Lock()

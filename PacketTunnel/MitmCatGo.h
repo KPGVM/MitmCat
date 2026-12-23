@@ -6,6 +6,7 @@ extern "C" {
 #endif
 
 int mitmcat_start(int port, const char *log_path);
+int mitmcat_set_body_dir(const char *path);
 void mitmcat_stop(void);
 char *mitmcat_captures_json(void);
 char *mitmcat_captures_since_json(long long after_id);

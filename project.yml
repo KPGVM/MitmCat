@@ -2,7 +2,7 @@ name: MitmCat
 options:
   bundleIdPrefix: sb.moe
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "15.6"
   createIntermediateGroups: true
 
 settings:
@@ -67,11 +67,11 @@ targets:
           if [ "${PLATFORM_NAME}" = "iphonesimulator" ]; then
             SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
             CC="$(xcrun --sdk iphonesimulator -f clang)"
-            MIN="-mios-simulator-version-min=16.0"
+            MIN="-mios-simulator-version-min=15.6"
           else
             SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
             CC="$(xcrun --sdk iphoneos -f clang)"
-            MIN="-miphoneos-version-min=16.0"
+            MIN="-miphoneos-version-min=15.6"
           fi
           export GOOS=ios
           export GOARCH=arm64

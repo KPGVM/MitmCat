@@ -775,6 +775,14 @@ func (p *proxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 
 	reqHeaders := cloneHeader(r.Header)
 	reqPreview := &limitedBuffer{limit: maxPreviewBytes}
+	reqBody := bodies.newWriter("req")
+	defer reqBody.discard()
+	finishReqBody := func(c *Capture) {
+		c.ReqBodyFile, c.ReqBodyTruncated = reqBody.finish()
+		if c.ReqBodyFile != "" && c.ReqSize < r.ContentLength {
+			c.ReqBodyTruncated = true
+		}
+	}
 
 	const maxBufferedReqBody = 1 << 20 // 1 MiB: safe to buffer for retries, stream larger/chunked bodies.
 	var outBody io.Reader
@@ -789,10 +797,11 @@ func (p *proxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			_, _ = reqPreview.Write(buf)
+			_, _ = reqBody.Write(buf)
 			outBody = bytes.NewReader(buf)
 			outContentLength = int64(len(buf))
 		} else {
-			outBody = io.TeeReader(r.Body, reqPreview)
+			outBody = io.TeeReader(r.Body, io.MultiWriter(reqPreview, reqBody))
 			if r.ContentLength >= 0 {
 				outContentLength = r.ContentLength
 			} else {
@@ -826,11 +835,12 @@ func (p *proxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	resp, err := p.client.Transport.RoundTrip(outReq)
 	if err != nil {
 		logf("upstream %s %s%s: %v", r.Method, host, r.URL.RequestURI(), err)
-		captures.add(Capture{
+		c := Capture{
 			Time:        time.Now().UTC().Format(time.RFC3339Nano),
 			Method:      r.Method,
 			Scheme:      scheme,
 			Host:        host,
+			URL:         outURL.String(),
 			Path:        r.URL.RequestURI(),
 			Status:      502,
 			DurationMS:  time.Since(start).Milliseconds(),
@@ -839,7 +849,9 @@ func (p *proxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 			RespHeaders: map[string][]string{},
 			ReqPreview:  makePreview(reqPreview.buf, reqPreview.total),
 			Error:       err.Error(),
-		})
+		}
+		finishReqBody(&c)
+		captures.add(c)
 		http.Error(w, "mitmcat: upstream error: "+err.Error(), http.StatusBadGateway)
 		return
 	}
@@ -857,10 +869,12 @@ func (p *proxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(resp.StatusCode)
 
 	respPreview := &limitedBuffer{limit: maxPreviewBytes}
+	respBody := bodies.newWriter("resp")
+	defer respBody.discard()
 	var respBytes int64
 	var copyErr error
 	if bodyAllowed {
-		respBytes, copyErr = copyWithFlush(w, respPreview, resp.Body)
+		respBytes, copyErr = copyWithFlush(w, io.MultiWriter(respPreview, respBody), resp.Body)
 	}
 
 	c := Capture{
@@ -868,6 +882,7 @@ func (p *proxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		Method:      r.Method,
 		Scheme:      scheme,
 		Host:        host,
+		URL:         outURL.String(),
 		Path:        r.URL.RequestURI(),
 		Status:      resp.StatusCode,
 		DurationMS:  time.Since(start).Milliseconds(),
@@ -878,7 +893,10 @@ func (p *proxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		ReqPreview:  makePreview(reqPreview.buf, reqPreview.total),
 		RespPreview: makePreview(respPreview.buf, respPreview.total),
 	}
+	finishReqBody(&c)
+	c.RespBodyFile, c.RespBodyTruncated = respBody.finish()
 	if copyErr != nil {
+		c.RespBodyTruncated = true
 		c.Error = copyErr.Error()
 		logf("body copy %s %s%s: %v", r.Method, host, r.URL.RequestURI(), copyErr)
 	}

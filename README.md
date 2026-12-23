@@ -10,6 +10,11 @@ A minimal iOS Network Extension app with an embedded Go HTTP/HTTPS MITM proxy.
 - The Go proxy forwards requests upstream, captures method/URL/status/headers
   and body previews, and exposes them to the app through the extension message
   channel.
+- Complete bodies (up to 25 MB each, 500 MB in total) are stored on disk and shown decoded
+  (gzip, deflate, Brotli). This uses an App Group, so it needs the TrollStore package; other
+  builds keep short previews.
+- Export the current list, a session, favorites, or a single request as **HAR 1.2** for HTTP
+  Toolkit, browser DevTools, and similar tools. HAR files include cookies and tokens.
 - HTTPS uses the [CVE-2026-114015](https://nvd.nist.gov/vuln/detail/cve-2026-114015) malformed-leaf certificate trick (the same
   idea as [mitmproxy PR #8731](https://github.com/mitmproxy/mitmproxy/pull/8731) / `--boringfail`),
   so **no CA certificate installation or trust setup is required** on vulnerable iOS versions.
@@ -25,7 +30,7 @@ A minimal iOS Network Extension app with an embedded Go HTTP/HTTPS MITM proxy.
 
 ## Applicable versions
 
-MitmCat requires **iOS 16.0+** to run. For certificate-free HTTPS interception via [CVE-2026-114015](https://nvd.nist.gov/vuln/detail/cve-2026-114015), Apple lists the following as fixed releases; earlier versions are affected:
+MitmCat requires **iOS 15.6+** to run. For certificate-free HTTPS interception via [CVE-2026-114015](https://nvd.nist.gov/vuln/detail/cve-2026-114015), Apple lists the following as fixed releases; earlier versions are affected:
 
 - **iOS/iPadOS**: `18.7.13`, `27.3.1`
 - **iPadOS**: `17.7.12`, `26.7.5`
@@ -58,7 +63,7 @@ The vulnerable path appears to date to iOS 12 / macOS 10.14 Mojave (2018), when 
 
 ## Build
 
-Requirements: Xcode 15+, iOS 16+, Go 1.22+.
+Requirements: Xcode 15+, iOS 15.6+, Go 1.22+.
 
 ```bash
 xcodegen generate

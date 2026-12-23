@@ -118,6 +118,8 @@ grep -q 'packet-tunnel-provider' <<<"$TS_APP_ENTS"
 grep -q 'packet-tunnel-provider' <<<"$TS_EXT_ENTS"
 grep -q 'MITMCAT000.sb.moe.mitmcat' <<<"$TS_APP_ENTS"
 grep -q 'MITMCAT000.sb.moe.mitmcat.tunnel' <<<"$TS_EXT_ENTS"
+grep -q 'group.sb.moe.mitmcat' <<<"$TS_APP_ENTS"
+grep -q 'group.sb.moe.mitmcat' <<<"$TS_EXT_ENTS"
 
 rm -f "$DIST/MitmCat-trollstore.tipa" \
       "$DIST/MitmCat-sideload.ipa" \

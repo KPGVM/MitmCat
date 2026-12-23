@@ -19,6 +19,7 @@ final class MainViewController: UIViewController {
     private var cancellables: Set<AnyCancellable> = []
     private var foregroundObserver: NSObjectProtocol?
     private var reloadScheduled = false
+    private var exportItem: UIBarButtonItem?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -35,7 +36,16 @@ final class MainViewController: UIViewController {
             action: #selector(openHistory)
         )
         historyItem.accessibilityLabel = "History and Favorites"
-        navigationItem.rightBarButtonItem = historyItem
+        let exportItem = UIBarButtonItem(
+            image: UIImage(systemName: "square.and.arrow.up"),
+            style: .plain,
+            target: self,
+            action: #selector(exportVisible)
+        )
+        exportItem.accessibilityLabel = "Export as HAR"
+        exportItem.isEnabled = false
+        self.exportItem = exportItem
+        navigationItem.rightBarButtonItems = [historyItem, exportItem]
 
         searchController.searchResultsUpdater = self
         searchController.obscuresBackgroundDuringPresentation = false
@@ -97,7 +107,12 @@ final class MainViewController: UIViewController {
             guard let self else { return }
             self.reloadScheduled = false
             self.tableView.reloadData()
+            self.exportItem?.isEnabled = !self.store.filteredCaptures.isEmpty
         }
+    }
+
+    @objc private func exportVisible(_ sender: UIBarButtonItem) {
+        exportHAR(store.filteredCaptures, toast: toast, barItem: sender)
     }
 
     @objc private func openHistory() {
@@ -376,18 +391,22 @@ extension MainViewController: UITableViewDataSource, UITableViewDelegate {
             ]
             if !capture.respPreview.isEmpty {
                 copyActions.append(UIAction(title: "Copy Response Body") { _ in
-                    self.toast.copy(capture.respPreview, label: "Copied Response Body")
+                    self.copyBody(of: capture, side: .response, label: "Copied Response Body", toast: self.toast)
                 })
             }
 
             let shareAction = UIAction(title: "Share Capture", image: UIImage(systemName: "square.and.arrow.up")) { _ in
                 self.share(capture, sourceView: cell)
             }
+            let harAction = UIAction(title: "Export as HAR", image: UIImage(systemName: "doc.badge.arrow.up")) { _ in
+                self.exportHAR([capture], toast: self.toast, sourceView: cell)
+            }
 
             return UIMenu(children: [
                 UIMenu(options: .displayInline, children: [favAction]),
                 UIMenu(options: .displayInline, children: copyActions),
                 shareAction,
+                harAction,
             ])
         }
     }

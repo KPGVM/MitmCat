@@ -16,13 +16,23 @@ struct Capture: Codable, Identifiable, Hashable {
     let reqPreview: String
     let respPreview: String
     let error: String?
+    // Missing in history saved by older versions.
+    var url: String? = nil
+    var reqBodyFile: String? = nil
+    var respBodyFile: String? = nil
+    var reqBodyTruncated: Bool? = nil
+    var respBodyTruncated: Bool? = nil
+
+    var bodyFileNames: [String] {
+        [reqBodyFile, respBodyFile].compactMap { $0 }
+    }
 
     var displayTitle: String {
         "\(method) \(host)\(path)"
     }
 
     var fullURL: String {
-        "\(scheme)://\(host)\(path)"
+        url ?? "\(scheme)://\(host)\(path)"
     }
 
     var fingerprint: String {
@@ -235,13 +245,12 @@ struct Capture: Codable, Identifiable, Hashable {
     }
 
     private static func headerValue(named name: String, in headers: [String: [String]]) -> String? {
+        headerValues(named: name, in: headers).first
+    }
+
+    static func headerValues(named name: String, in headers: [String: [String]]) -> [String] {
         let target = name.lowercased()
-        for (key, values) in headers where key.lowercased() == target {
-            if let first = values.first {
-                return first
-            }
-        }
-        return nil
+        return headers.filter { $0.key.lowercased() == target }.flatMap(\.value)
     }
 
     private static func shellEscape(_ value: String) -> String {

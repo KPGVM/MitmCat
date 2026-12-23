@@ -13,6 +13,10 @@
 		37C54BD1334D69A2FF1AA3FD /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C2F23EBE0D0BAC4608741479 /* Assets.xcassets */; };
 		4FDB7F05F8E03E4B6F8C9150 /* FilterChipsCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDBC571B5107CB9B32D1D791 /* FilterChipsCell.swift */; };
 		61DB6252C3ADFB9AC522849F /* Capture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24D2752D73438B9344A1D08A /* Capture.swift */; };
+		B0D1E5000000000000000003 /* HARExportUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D1E5000000000000000103 /* HARExportUI.swift */; };
+		B0D1E5000000000000000002 /* HARExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D1E5000000000000000102 /* HARExporter.swift */; };
+		B0D1E5000000000000000001 /* BodyStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D1E5000000000000000101 /* BodyStorage.swift */; };
+		B0D1E5000000000000000000 /* BodyLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D1E5000000000000000100 /* BodyLoader.swift */; };
 		66ED2F7F6176DC661D9A2585 /* CaptureHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B2B137766DA2D2AA0B19EFB /* CaptureHistory.swift */; };
 		6B7B651300E8316308D32226 /* CaptureStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C739A201C6C1D723A8EB7AA9 /* CaptureStore.swift */; };
 		8F9597A3C3EDE39D6F5DB228 /* CaptureTableViewCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEAD055F9BF3AD1281FC6AFB /* CaptureTableViewCell.swift */; };
@@ -56,6 +60,10 @@
 		1B2B137766DA2D2AA0B19EFB /* CaptureHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureHistory.swift; sourceTree = "<group>"; };
 		206F51BB3B25A425CF84E36F /* ProxyLogViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProxyLogViewController.swift; sourceTree = "<group>"; };
 		24D2752D73438B9344A1D08A /* Capture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Capture.swift; sourceTree = "<group>"; };
+		B0D1E5000000000000000103 /* HARExportUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HARExportUI.swift; sourceTree = "<group>"; };
+		B0D1E5000000000000000102 /* HARExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HARExporter.swift; sourceTree = "<group>"; };
+		B0D1E5000000000000000101 /* BodyStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyStorage.swift; sourceTree = "<group>"; };
+		B0D1E5000000000000000100 /* BodyLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyLoader.swift; sourceTree = "<group>"; };
 		291011180891E624DDB4F91F /* HistoryViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryViewController.swift; sourceTree = "<group>"; };
 		3DDFC168B57B7F4644EAA79C /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		42D9AA8C34278A306A1C9947 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
@@ -121,6 +129,10 @@
 				C4027E4D50FC3E895ADF162E /* AppDelegate.swift */,
 				C2F23EBE0D0BAC4608741479 /* Assets.xcassets */,
 				24D2752D73438B9344A1D08A /* Capture.swift */,
+				B0D1E5000000000000000103 /* HARExportUI.swift */,
+				B0D1E5000000000000000102 /* HARExporter.swift */,
+				B0D1E5000000000000000101 /* BodyStorage.swift */,
+				B0D1E5000000000000000100 /* BodyLoader.swift */,
 				8AE4DEFD32AF3D5AEC5552C3 /* CaptureDetailViewController.swift */,
 				1B2B137766DA2D2AA0B19EFB /* CaptureHistory.swift */,
 				C739A201C6C1D723A8EB7AA9 /* CaptureStore.swift */,
@@ -267,7 +279,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -euo pipefail\nGO_DIR=\"${SRCROOT}/MitmCatGo\"\nOUT=\"${BUILT_PRODUCTS_DIR}/libmitmcat_go.a\"\nARCH=\"arm64\"\nif [ \"${PLATFORM_NAME}\" = \"iphonesimulator\" ]; then\n  SDK=\"$(xcrun --sdk iphonesimulator --show-sdk-path)\"\n  CC=\"$(xcrun --sdk iphonesimulator -f clang)\"\n  MIN=\"-mios-simulator-version-min=16.0\"\nelse\n  SDK=\"$(xcrun --sdk iphoneos --show-sdk-path)\"\n  CC=\"$(xcrun --sdk iphoneos -f clang)\"\n  MIN=\"-miphoneos-version-min=16.0\"\nfi\nexport GOOS=ios\nexport GOARCH=arm64\nexport CGO_ENABLED=1\nexport CC\nexport CGO_CFLAGS=\"-arch ${ARCH} ${MIN} -isysroot ${SDK}\"\nexport CGO_LDFLAGS=\"-arch ${ARCH} ${MIN} -isysroot ${SDK}\"\nmkdir -p \"${BUILT_PRODUCTS_DIR}\"\ncd \"${GO_DIR}\"\ngo build -trimpath -buildmode=c-archive -o \"${OUT}\" .\n";
+			shellScript = "set -euo pipefail\nGO_DIR=\"${SRCROOT}/MitmCatGo\"\nOUT=\"${BUILT_PRODUCTS_DIR}/libmitmcat_go.a\"\nARCH=\"arm64\"\nif [ \"${PLATFORM_NAME}\" = \"iphonesimulator\" ]; then\n  SDK=\"$(xcrun --sdk iphonesimulator --show-sdk-path)\"\n  CC=\"$(xcrun --sdk iphonesimulator -f clang)\"\n  MIN=\"-mios-simulator-version-min=15.6\"\nelse\n  SDK=\"$(xcrun --sdk iphoneos --show-sdk-path)\"\n  CC=\"$(xcrun --sdk iphoneos -f clang)\"\n  MIN=\"-miphoneos-version-min=15.6\"\nfi\nexport GOOS=ios\nexport GOARCH=arm64\nexport CGO_ENABLED=1\nexport CC\nexport CGO_CFLAGS=\"-arch ${ARCH} ${MIN} -isysroot ${SDK}\"\nexport CGO_LDFLAGS=\"-arch ${ARCH} ${MIN} -isysroot ${SDK}\"\nmkdir -p \"${BUILT_PRODUCTS_DIR}\"\ncd \"${GO_DIR}\"\ngo build -trimpath -buildmode=c-archive -o \"${OUT}\" .\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -286,6 +298,10 @@
 			files = (
 				27AD007B41D4E8D67BE6A16F /* AppDelegate.swift in Sources */,
 				61DB6252C3ADFB9AC522849F /* Capture.swift in Sources */,
+				B0D1E5000000000000000003 /* HARExportUI.swift in Sources */,
+				B0D1E5000000000000000002 /* HARExporter.swift in Sources */,
+				B0D1E5000000000000000001 /* BodyStorage.swift in Sources */,
+				B0D1E5000000000000000000 /* BodyLoader.swift in Sources */,
 				D533E40CDE41FD23F6265A5F /* CaptureDetailViewController.swift in Sources */,
 				66ED2F7F6176DC661D9A2585 /* CaptureHistory.swift in Sources */,
 				6B7B651300E8316308D32226 /* CaptureStore.swift in Sources */,
@@ -358,7 +374,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.6;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -423,7 +439,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.6;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

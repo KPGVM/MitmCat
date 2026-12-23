@@ -24,6 +24,13 @@ type Capture struct {
 	ReqPreview  string              `json:"reqPreview"`
 	RespPreview string              `json:"respPreview"`
 	Error       string              `json:"error,omitempty"`
+	// URL is the full request URL; unlike Host it keeps a non-default port.
+	URL string `json:"url,omitempty"`
+	// Names of files in the body folder, empty when the body was not stored.
+	ReqBodyFile       string `json:"reqBodyFile,omitempty"`
+	RespBodyFile      string `json:"respBodyFile,omitempty"`
+	ReqBodyTruncated  bool   `json:"reqBodyTruncated,omitempty"`
+	RespBodyTruncated bool   `json:"respBodyTruncated,omitempty"`
 }
 
 type captureStore struct {

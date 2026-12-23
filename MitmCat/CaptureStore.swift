@@ -213,6 +213,7 @@ final class CaptureStore: ObservableObject {
         Haptics.impact(.light)
         let isDeletingActive = (session.id == activeSessionID)
         sessions.removeAll { $0.id == session.id }
+        deleteUnreferencedBodies(of: [session])
         if isDeletingActive {
             activeSessionID = nil
             captures = []
@@ -237,13 +238,23 @@ final class CaptureStore: ObservableObject {
 
     func clearAllSessions() async {
         Haptics.impact(.light)
+        let removed = sessions
         sessions = []
+        deleteUnreferencedBodies(of: removed)
         activeSessionID = nil
         captures = []
         if tunnel.status == .connected {
             _ = await tunnel.sendMessage("__clear_captures__")
         }
         HistoryPersistence.saveSessions(sessions)
+    }
+
+    private func deleteUnreferencedBodies(of removed: [CaptureSession]) {
+        let candidates = Set(removed.flatMap(\.captures).flatMap(\.bodyFileNames))
+        guard !candidates.isEmpty else { return }
+        let inUse = Set(sessions.flatMap(\.captures).flatMap(\.bodyFileNames))
+            .union(favorites.flatMap(\.capture.bodyFileNames))
+        BodyStorage.deleteShared(names: candidates.subtracting(inUse))
     }
 
     // MARK: - Favorites
@@ -259,10 +270,12 @@ final class CaptureStore: ObservableObject {
         if favoriteIDs.contains(key) {
             favoriteIDs.remove(key)
             favorites.removeAll { $0.id == key }
+            BodyStorage.unpin(capture)
             HistoryPersistence.saveFavorites(favorites)
             return false
         } else {
             favoriteIDs.insert(key)
+            BodyStorage.pin(capture)
             let entry = FavoriteCapture(capture: capture, savedAt: Date())
             favorites.insert(entry, at: 0)
             HistoryPersistence.saveFavorites(favorites)
@@ -274,17 +287,15 @@ final class CaptureStore: ObservableObject {
         Haptics.impact(.light)
         favoriteIDs.remove(favorite.id)
         favorites.removeAll { $0.id == favorite.id }
+        BodyStorage.unpin(favorite.capture)
         HistoryPersistence.saveFavorites(favorites)
     }
 
     func removeFavorites(at offsets: IndexSet) {
         Haptics.impact(.light)
-        let removedIDs = offsets.compactMap { index -> String? in
-            guard favorites.indices.contains(index) else { return nil }
-            return favorites[index].id
-        }
-        for id in removedIDs {
-            favoriteIDs.remove(id)
+        for index in offsets where favorites.indices.contains(index) {
+            favoriteIDs.remove(favorites[index].id)
+            BodyStorage.unpin(favorites[index].capture)
         }
         favorites.remove(atOffsets: offsets)
         HistoryPersistence.saveFavorites(favorites)
@@ -293,6 +304,7 @@ final class CaptureStore: ObservableObject {
     func clearAllFavorites() {
         Haptics.impact(.light)
         favoriteIDs.removeAll()
+        favorites.forEach { BodyStorage.unpin($0.capture) }
         favorites = []
         HistoryPersistence.saveFavorites(favorites)
     }
