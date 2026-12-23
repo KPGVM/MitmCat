@@ -156,12 +156,13 @@ enum Decompressor {
                 stream.pointee.dst_size = capacity
                 let status = compression_stream_process(stream, Int32(COMPRESSION_STREAM_FINALIZE.rawValue))
                 let produced = capacity - stream.pointee.dst_size
-                output.append(buffer, count: min(produced, limit - output.count))
+                let room = limit - output.count
+                output.append(buffer, count: min(produced, room))
+                if produced > room { return (output, false) }
                 if status == COMPRESSION_STATUS_END { return (output, true) }
                 if status != COMPRESSION_STATUS_OK || produced == 0 {
                     return output.isEmpty ? nil : (output, false)
                 }
-                if output.count >= limit { return (output, false) }
             }
         }
     }
